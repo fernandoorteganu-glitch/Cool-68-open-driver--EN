@@ -1,4 +1,5 @@
 """Key naming and the catalogue of things a key can be assigned to."""
+from .i18n import tr
 from cool68 import MODS_BY_BIT, basic_key, consumer_key, modifier_key
 
 HID_NAMES = {0x28: "Enter", 0x29: "Esc", 0x2A: "Backspace", 0x2B: "Tab", 0x2C: "Space", 0x2D: "-",
@@ -61,17 +62,18 @@ def describe(v, short=False):
     if v == 0:
         return "—"
     if v in NO_FUNCTION:
-        return "No function"
+        return tr("No function")
     if short and v in SHORT:
-        return SHORT[v]
+        return tr(SHORT[v])
     if v in SPECIAL:
-        return SPECIAL[v]
+        return tr(SPECIAL[v])
     if short and v >> 24 in (7, 8):          # Fn-layer system / lighting codes we have no name for
-        return f"{'Sys' if v >> 24 == 7 else 'Light'} {v & 0xFFFF:04X}"
+        template = "Sys {code}" if v >> 24 == 7 else "Light {code}"
+        return tr(template).format(code=f"{v & 0xFFFF:04X}")
     if v in MOUSE:
-        return MOUSE[v]
+        return tr(MOUSE[v])
     if v in SHORTCUTS:
-        return SHORTCUTS[v]
+        return tr(SHORTCUTS[v])
     t, mods, hi, lo = v >> 24, v >> 16 & 0xFF, v >> 8 & 0xFF, v & 0xFF
     if t == 0 and not hi and not lo and mods in MODS_BY_BIT:
         return MODS_BY_BIT[mods]
@@ -80,9 +82,10 @@ def describe(v, short=False):
     if t == 0 and mods and hi:
         return "+".join(n for b, n in MODS_BY_BIT.items() if mods & b) + "+" + HID_NAMES.get(hi, f"0x{hi:02X}")
     if t == 2:
-        return MEDIA.get(v & 0xFFFF, f"media {v & 0xFFFF:X}")
+        code = v & 0xFFFF
+        return tr(MEDIA[code]) if code in MEDIA else tr("media {code}").format(code=f"{code:X}")
     if t == 3:
-        return f"Macro {(v & 0xFF) + 1}"
+        return tr("Macro {n}").format(n=(v & 0xFF) + 1)
     return f"{v:08X}"
 
 

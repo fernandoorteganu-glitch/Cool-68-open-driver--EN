@@ -44,19 +44,27 @@ def load_fonts():
 ICON_FONT = "Segoe Fluent Icons"
 
 
-def _family(preferred, *fallback):
+CJK_FALLBACK = "Microsoft YaHei UI"     # the bundled Poppins / Rajdhani fonts have no Chinese glyphs
+
+
+def _families(preferred, *fallback):
     fams = set(QFontDatabase.families())
-    return next((f for f in (preferred, *fallback) if f in fams), "Arial")
+    out = [f for f in (preferred, CJK_FALLBACK, *fallback) if f in fams]
+    return out or ["Arial"]
 
 
 def ui_font(size=10, weight=QFont.Normal):
-    f = QFont(_family(BODY_FONT, "Segoe UI Variable Text", "Segoe UI"), size)
+    f = QFont()
+    f.setFamilies(_families(BODY_FONT, "Segoe UI Variable Text", "Segoe UI"))
+    f.setPointSize(size)
     f.setWeight(weight)
     return f
 
 
 def head_font(size=16, weight=QFont.Bold):
-    f = QFont(_family(HEAD_FONT, "Bahnschrift", "Segoe UI"), size)
+    f = QFont()
+    f.setFamilies(_families(HEAD_FONT, "Bahnschrift", "Segoe UI"))
+    f.setPointSize(size)
     f.setWeight(weight)
     return f
 
@@ -75,17 +83,17 @@ def mix(a, b, t):
 def stylesheet():
     return f"""
 * {{ outline: 0; }}
-QWidget {{ color: {TEXT}; font-family: '{BODY_FONT}','Segoe UI'; font-size: 9pt; }}
+QWidget {{ color: {TEXT}; font-family: '{BODY_FONT}','{CJK_FALLBACK}','Segoe UI'; font-size: 9pt; }}
 QMainWindow, #root {{ background: {BG}; }}
 #sidebar {{ background: {SIDEBAR}; border-right: 1px solid {BORDER}; }}
 #card {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 16px; }}
 #cardInner {{ background: {CARD_HI}; border: 1px solid {BORDER}; border-radius: 12px; }}
 QLabel {{ background: transparent; }}
-QLabel#gtitle {{ font-family: '{HEAD_FONT}'; font-size: 30pt; font-weight: 700; letter-spacing: 1px; }}
-QLabel#h2 {{ font-family: '{HEAD_FONT}'; font-size: 16pt; font-weight: 700; }}
+QLabel#gtitle {{ font-family: '{HEAD_FONT}','{CJK_FALLBACK}'; font-size: 30pt; font-weight: 700; letter-spacing: 1px; }}
+QLabel#h2 {{ font-family: '{HEAD_FONT}','{CJK_FALLBACK}'; font-size: 16pt; font-weight: 700; }}
 QLabel#muted {{ color: {MUTED}; }}
 QLabel#value {{ color: {ACCENT2}; font-weight: 600; }}
-QLabel#brand {{ font-family: '{HEAD_FONT}'; font-size: 20pt; font-weight: 700; letter-spacing: 2px; }}
+QLabel#brand {{ font-family: '{HEAD_FONT}','{CJK_FALLBACK}'; font-size: 20pt; font-weight: 700; letter-spacing: 2px; }}
 
 QPushButton {{ background: {CARD_HI}; border: 1px solid {BORDER}; border-radius: 10px; padding: 8px 16px; }}
 QPushButton:hover {{ border-color: {ACCENT}; background: #1f2640; }}

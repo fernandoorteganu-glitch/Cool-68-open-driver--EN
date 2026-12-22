@@ -10,6 +10,7 @@ import cool68
 from cool68 import KEY_POS, LIGHT_MODES, MACRO_REPEAT, macro_key
 
 from . import effects, keys, theme
+from .i18n import tr
 from .widgets import (Card, ColorPicker, EffectView, GradientLabel, KeyboardView, LabeledSlider, Segmented, Toggle,
                       button, label, spin)
 
@@ -39,7 +40,7 @@ class Page(QWidget):
         self.page_colors = theme.PAGE_COLORS.get(title, (theme.ACCENT, theme.ACCENT2))
         head = QVBoxLayout()
         head.setSpacing(0)
-        head.addWidget(GradientLabel(title, self.page_colors))
+        head.addWidget(GradientLabel(tr(title), self.page_colors))
         head.addWidget(label(subtitle, "muted"))
         outer.addLayout(head)
         self.body = QVBoxLayout()
@@ -99,7 +100,7 @@ class DashboardPage(Page):
             r.addWidget(w)
             dev.lay.addLayout(r)
         dev.lay.addWidget(label("Profile", "muted"))
-        self.profiles = Segmented([(f"Profile {i + 1}", i) for i in range(3)])
+        self.profiles = Segmented([(tr("Profile {n}").format(n=i + 1), i) for i in range(3)])
         self.profiles.changed.connect(self.set_profile)
         dev.lay.addWidget(self.profiles)
         dev.lay.addStretch()
@@ -144,19 +145,19 @@ class DashboardPage(Page):
     @guarded
     def set_profile(self, idx):
         self.ctx.kb.set_profile(idx)
-        self.ctx.toast(f"Switched to profile {idx + 1}")
+        self.ctx.toast(tr("Switched to profile {n}").format(n=idx + 1))
         self.ctx.reload_all()
 
     @guarded
     def set_polling(self, hz):
         self.ctx.kb.set_polling(hz)
-        self.ctx.toast(f"Polling rate set to {hz} Hz", "ok")
+        self.ctx.toast(tr("Polling rate set to {hz} Hz").format(hz=hz), "ok")
         self.ctx.reconnect_soon()
 
     @guarded
     def set_flag(self, name, setter, on):
         setter(self.ctx.kb, on)
-        self.ctx.toast(f"{name} {'on' if on else 'off'}")
+        self.ctx.toast(tr("{name} {state}").format(name=tr(name), state=tr("on") if on else tr("off")))
 
 
 class KeymapPage(Page):
@@ -213,18 +214,19 @@ class KeymapPage(Page):
         if self.layer not in cool68.FACTORY_KEYMAP:
             self.ctx.toast("Layer 2 has no factory defaults", "info")
             return
-        if QMessageBox.question(self, "Restore defaults", f"Put every key on layer {self.layer} back to the factory "
-                                "assignment? Your changes to this layer will be lost.") != QMessageBox.Yes:
+        if QMessageBox.question(self, tr("Restore defaults"), tr(
+                "Put every key on layer {layer} back to the factory assignment? Your changes to this layer will be lost."
+        ).format(layer=self.layer)) != QMessageBox.Yes:
             return
         self.ctx.kb.restore_layer(self.layer)
         self.load()
-        self.ctx.toast(f"Layer {self.layer} restored to factory defaults")
+        self.ctx.toast(tr("Layer {layer} restored to factory defaults").format(layer=self.layer))
 
     def set_layer(self, layer):
         self.layer = layer
         self.restore_btn.setEnabled(layer in cool68.FACTORY_KEYMAP)
         self.view.selected.clear()
-        self.info.setText("Select a key on the keyboard above")
+        self.info.setText(tr("Select a key on the keyboard above"))
         self.load()
 
     def on_key(self, pos, additive):
@@ -239,7 +241,7 @@ class KeymapPage(Page):
             self.info.setText(f"{cool68.KEY_NAMES.get(sel[0], sel[0])}  →  {keys.describe(v)}"
                               + (f"    (0x{v:08X})" if v is not None else ""))
         else:
-            self.info.setText(f"{len(sel)} keys selected")
+            self.info.setText(tr("{n} keys selected").format(n=len(sel)))
 
     def set_category(self, c):
         self.category = c
@@ -252,7 +254,7 @@ class KeymapPage(Page):
                 w.deleteLater()
         if self.category == "Raw":
             self.raw = QLineEdit()
-            self.raw.setPlaceholderText("32-bit hex, e.g. 00000004")
+            self.raw.setPlaceholderText(tr("32-bit hex, e.g. 00000004"))
             self.grid.addWidget(self.raw, 0, 0, 1, 3)
             self.grid.addWidget(button("Assign", accent=True, slot=self.assign_raw), 0, 3)
             self.grid.addWidget(button("Disable key", slot=lambda: self.assign(0)), 0, 4)
@@ -289,15 +291,18 @@ class KeymapPage(Page):
         for pos in sel:
             old = self.values.get(pos, 0)
             if old >> 24 == 0x0D and value != old:
-                if QMessageBox.question(self, "Replace the Fn key?", "Replacing Fn can lock you out of the Fn layer. Continue?"
-                                        ) != QMessageBox.Yes:
+                if QMessageBox.question(self, tr("Replace the Fn key?"),
+                                        tr("Replacing Fn can lock you out of the Fn layer. Continue?")) != QMessageBox.Yes:
                     return
         self.ctx.kb.set_keys(self.layer, {p: value for p in sel})
         for p in sel:
             self.values[p] = value
         self.refresh_labels()
         self.on_key(sel[0], False) if len(sel) == 1 else None
-        self.ctx.toast(f"Assigned {keys.describe(value)} to {len(sel)} key{'s' if len(sel) > 1 else ''}")
+        if len(sel) == 1:
+            self.ctx.toast(tr("Assigned {desc} to 1 key").format(desc=keys.describe(value)))
+        else:
+            self.ctx.toast(tr("Assigned {desc} to {n} keys").format(desc=keys.describe(value), n=len(sel)))
 
 
 class EffectPicker(QWidget):
@@ -312,9 +317,9 @@ class EffectPicker(QWidget):
         self.tiles = {}
         for name, note, modes in effects.GROUPS:
             head = QHBoxLayout()
-            head.addWidget(label(name.upper(), "muted"))
+            head.addWidget(label(tr(name).upper(), "muted"))
             if note:
-                n = label("·  " + note, "muted")
+                n = label("·  " + tr(note), "muted")
                 head.addWidget(n)
             head.addStretch()
             lay.addLayout(head)
@@ -462,7 +467,7 @@ class LightingPage(Page):
         c1 = Card("Side light", "The glowing edge strip around the board")
         self.side_combo = QComboBox()
         for m in range(20):
-            self.side_combo.addItem(f"Effect {m}", m)
+            self.side_combo.addItem(tr("Effect {n}").format(n=m), m)
         self.side_combo.activated.connect(self.pick_side)
         c1.lay.addLayout(row(label("Effect"), self.side_combo, stretch=[0, 1]))
         c1.lay.addWidget(label("The side light's effects are not named by the keyboard, so they are numbered. "
