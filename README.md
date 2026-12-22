@@ -65,6 +65,24 @@ Windows 10/11, 64-bit, keyboard connected with the USB cable.
 * `Fn+Tab` and `Fn+\` are defined in the firmware but do nothing; the app labels them *No function*.
 * Not supported: the dynamic-keystroke and "end" advanced-key types, and re-calibrating the switches.
 
+## Interface language / 中文界面
+
+The app follows the Windows display language: Simplified Chinese Windows starts in Chinese, everything else starts in
+English. You can also switch language at runtime in **Settings → Language** (English / 简体中文); the choice takes
+effect immediately and is remembered. To force a language for one run, use `--lang` or the `COOL68_LANG` environment
+variable:
+
+```powershell
+python gui.py --lang zh_CN      # or: python gui.py --lang en
+$env:COOL68_LANG = "zh_CN"; python gui.py
+```
+
+The launch order is: `--lang` → `COOL68_LANG` → the saved Settings choice → the Windows display language.
+
+Interface strings live in `app/locales/<code>.py` as one `{English source: translation}` dictionary per language and
+are looked up through `app.i18n.tr()`. Any string missing from a catalogue falls back to English. To add a language,
+create `app/locales/<code>.py` and register it in `app/locales/__init__.py`.
+
 ## Tested with
 
 COOL 68, firmware `0x0124`, USB `372E:1083`, wired. Other Dareu boards that share this protocol might partly work, but
@@ -96,7 +114,7 @@ kb.close()
 
 ## Contributing
 
-Issues and pull requests are welcome, especially: **macOS and Linux support**, other keyboards/firmware versions, the effects' exact looks, and
+Issues and pull requests are welcome, especially: **macOS and Linux support**, **translations**, other keyboards/firmware versions, the effects' exact looks, and
 anything in *Good to know* that you can improve. Please run `python -m pytest` before sending a change.
 
 ## License

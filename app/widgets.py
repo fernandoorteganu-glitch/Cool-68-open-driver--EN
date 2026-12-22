@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QFrame, QGraphicsO
                                QLineEdit, QPushButton, QSlider, QVBoxLayout, QWidget)
 
 from . import effects, theme
+from .i18n import tr
 from cool68 import KEY_NAMES
 
 # (pos, width in key units) per row; every row is 16 units wide
@@ -60,7 +61,7 @@ class HeatLegend(QWidget):
         p.drawRoundedRect(bar, 6, 6)
         p.setFont(theme.ui_font(7))
         p.setPen(QColor(theme.MUTED))
-        for mm, txt in ((0.1, "0.1 mm  sensitive"), (1.0, "1"), (2.0, "2"), (3.0, "3"), (4.0, "4 mm  deep")):
+        for mm, txt in ((0.1, tr("0.1 mm  sensitive")), (1.0, "1"), (2.0, "2"), (3.0, "3"), (4.0, tr("4 mm  deep"))):
             x = bar.left() + bar.width() * (mm - 0.1) / 3.9
             al = Qt.AlignLeft if mm == 0.1 else Qt.AlignRight if mm == 4.0 else Qt.AlignHCenter
             r = QRectF(x - 60, 19, 120, 16) if al == Qt.AlignHCenter else (QRectF(x, 19, 140, 16) if al == Qt.AlignLeft else QRectF(x - 140, 19, 140, 16))
@@ -90,11 +91,11 @@ class Card(QFrame):
         self.lay.setContentsMargins(20, 18, 20, 20)
         self.lay.setSpacing(12)
         if title:
-            h = QLabel(title)
+            h = QLabel(tr(title))
             h.setObjectName("h2")
             self.lay.addWidget(h)
         if subtitle:
-            s = QLabel(subtitle)
+            s = QLabel(tr(subtitle))
             s.setObjectName("muted")
             s.setWordWrap(True)
             self.lay.addWidget(s)
@@ -145,7 +146,7 @@ class GradientLabel(QLabel):
 
 
 def label(text, kind=None, wrap=False):
-    l = QLabel(text)
+    l = QLabel(tr(text))
     if kind:
         l.setObjectName(kind)
     l.setWordWrap(wrap)
@@ -153,7 +154,7 @@ def label(text, kind=None, wrap=False):
 
 
 def button(text, accent=False, danger=False, pill=False, tile=False, chip=False, checkable=False, slot=None):
-    b = QPushButton(text)
+    b = QPushButton(tr(text))
     for name, on in (("accent", accent), ("danger", danger), ("pill", pill), ("tile", tile), ("chip", chip)):
         if on:
             b.setProperty(name, True)
@@ -359,7 +360,7 @@ class ColorWheel(QWidget):
             p.drawEllipse(r)
             p.setPen(QColor(theme.MUTED))
             p.setFont(theme.ui_font(8))
-            p.drawText(r, Qt.AlignCenter | Qt.TextWordWrap, "This effect uses\nits own colours")
+            p.drawText(r, Qt.AlignCenter | Qt.TextWordWrap, tr("This effect uses\nits own colours"))
             return
         ang = self.h * 2 * math.pi
         pt = QPointF(c.x() + math.cos(ang) * self.s * r.width() / 2, c.y() - math.sin(ang) * self.s * r.width() / 2)
@@ -843,7 +844,8 @@ class TravelGauge(QWidget):
         # ---- markers
         left = ox + 250 * scale
         if self.rt_on:
-            for off, txt in ((-self.rt_up, f"reset −{self.rt_up:.2f}"), (self.rt_down, f"press +{self.rt_down:.2f}")):
+            for off, txt in ((-self.rt_up, tr("reset −{distance}").format(distance=f"{self.rt_up:.2f}")),
+                             (self.rt_down, tr("press +{distance}").format(distance=f"{self.rt_down:.2f}"))):
                 yy = sy(min(max(self._shown + off, 0.0), 4.0))
                 p.setPen(QPen(QColor(theme.GOOD), 1.8, Qt.DashLine))
                 p.drawLine(QPointF(left, yy), QPointF(rx - 8, yy))
@@ -863,14 +865,14 @@ class TravelGauge(QWidget):
             p.setFont(theme.ui_font(8))
             p.setPen(QColor(theme.GOOD))
             p.drawText(QRectF(0, 42, w, 20), Qt.AlignHCenter | Qt.AlignVCenter,
-                       f"● LIVE   (actuation set to {self.act:.2f} mm)")
+                       tr("● LIVE   (actuation set to {distance} mm)").format(distance=f"{self.act:.2f}"))
         else:
             p.setPen(QColor("white"))
             p.setFont(theme.head_font(26))
             p.drawText(QRectF(0, 4, w, 40), Qt.AlignHCenter | Qt.AlignVCenter, f"{self.act:.2f} mm")
             p.setFont(theme.ui_font(8))
             p.setPen(QColor(theme.MUTED))
-            p.drawText(QRectF(0, 42, w, 20), Qt.AlignHCenter | Qt.AlignVCenter, "actuation point")
+            p.drawText(QRectF(0, 42, w, 20), Qt.AlignHCenter | Qt.AlignVCenter, tr("actuation point"))
 
 
 class NavButton(QPushButton):

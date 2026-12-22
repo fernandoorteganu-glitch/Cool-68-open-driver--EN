@@ -13,7 +13,8 @@ from PySide6.QtWidgets import (QApplication, QMessageBox, QFrame, QGraphicsOpaci
 
 import cool68
 
-from . import __version__, theme
+from . import __version__, i18n, theme
+from .i18n import tr
 from .pages_a import DashboardPage, KeymapPage, LightingPage
 from .pages_b import AdvancedPage, MacrosPage, PerformancePage, SettingsPage
 from .widgets import Card
@@ -74,7 +75,7 @@ class Ctx:
         self.macros = MacroStore()
 
     def toast(self, text, kind="ok"):
-        self.win.toast.show_message(text, kind)
+        self.win.toast.show_message(tr(text), kind)
 
     def fail(self, e):
         if self.kb is None:
@@ -94,15 +95,30 @@ class Ctx:
     def refresh_macro_lists(self):
         self.win.pages[1].fill_grid()
 
+    def set_language(self, code):
+        self.win.set_language(code)
+
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, auto_connect=True):
         super().__init__()
         self.setWindowTitle("COOL 68 Open Driver App")
         self.setWindowIcon(app_icon())
         self.resize(1340, 860)
         self.setMinimumSize(1280, 760)
         self.ctx = Ctx(self)
+        self.online = False
+        self.page_index = 0
+        self.pages = []
+        self._build_ui(0)
+        if auto_connect:
+            QTimer.singleShot(0, lambda: self.connect(quiet=True))
+        self.watch = QTimer(self)               # reconnect after unplugging or a polling-rate change
+        self.watch.setInterval(2000)
+        self.watch.timeout.connect(self.check_connection)
+        self.watch.start()
+
+    def _build_ui(self, page=0):
         root = Root()
         self.root = root
         self.setCentralWidget(root)
@@ -125,13 +141,28 @@ class MainWindow(QMainWindow):
             p.setAutoFillBackground(False)
             self.stack.addWidget(sc)
         self.toast = Toast(root)
-        self.navs[0].setChecked(True)
-        self.online = False
-        QTimer.singleShot(0, lambda: self.connect(quiet=True))
-        self.watch = QTimer(self)               # reconnect after unplugging or a polling-rate change
-        self.watch.setInterval(2000)
-        self.watch.timeout.connect(self.check_connection)
-        self.watch.start()
+        self.page_index = page
+        self.stack.setCurrentIndex(page)
+        self.navs[page].setChecked(True)
+        self.root.colors = self.pages[page].page_colors
+        self.set_status(self.online)
+        if self.ctx.kb:
+            self.pages[page].on_show()
+
+    def set_language(self, code):
+        """Switch the interface language now (rebuilds the pages in place) and remember it."""
+        i18n.save_language(i18n.set_language(code))
+        self._rebuild_ui()
+
+    def _rebuild_ui(self):
+        page = self.page_index
+        if self.pages:
+            self.pages[page].on_leave()
+        old = self.takeCentralWidget()
+        if old is not None:
+            old.setParent(None)
+            old.deleteLater()
+        self._build_ui(page)
 
     def build_sidebar(self):
         side = QFrame()
@@ -154,7 +185,7 @@ class MainWindow(QMainWindow):
         lay.addSpacing(24)
         self.navs = []
         for i, (glyph, text) in enumerate(NAV):
-            b = NavButton(glyph, text, theme.PAGE_COLORS[text])
+            b = NavButton(glyph, tr(text), theme.PAGE_COLORS[text])
             b.clicked.connect(lambda _=False, i=i: self.go(i))
             self.navs.append(b)
             lay.addWidget(b)
@@ -175,7 +206,7 @@ class MainWindow(QMainWindow):
     def set_status(self, ok):
         self.online = ok
         color = theme.GOOD if ok else theme.BAD
-        self.dot.setText(f"<span style='color:{color}'>●</span>&nbsp; {'Connected' if ok else 'Not connected'}")
+        self.dot.setText(f"<span style='color:{color}'>●</span>&nbsp; {tr('Connected') if ok else tr('Not connected')}")
 
     def connect(self, quiet=False):
         try:
@@ -189,7 +220,7 @@ class MainWindow(QMainWindow):
         except Exception as e:  # not plugged in, or another program has the config interface open
             self.set_status(False)
             if not quiet:
-                self.toast.show_message(f"Keyboard not found: {e}", "error")
+                self.toast.show_message(tr("Keyboard not found: {error}").format(error=e), "error")
             return
         self.set_status(True)
         self.ctx.reload_all()
@@ -200,7 +231,7 @@ class MainWindow(QMainWindow):
         if present and not self.online:
             self.connect(quiet=True)
             if self.online:
-                self.toast.show_message("Keyboard connected", "ok")
+                self.toast.show_message(tr("Keyboard connected"), "ok")
         elif not present and self.online:
             try:
                 self.ctx.kb.close()
@@ -208,13 +239,14 @@ class MainWindow(QMainWindow):
                 pass
             self.ctx.kb = None
             self.set_status(False)
-            self.toast.show_message("Keyboard disconnected", "error")
+            self.toast.show_message(tr("Keyboard disconnected"), "error")
 
     def go(self, i):
         if self.stack.currentIndex() == i:
             return
         self.pages[self.stack.currentIndex()].on_leave()
         self.stack.setCurrentIndex(i)
+        self.page_index = i
         self.root.colors = self.pages[i].page_colors
         self.root.update()
         w = self.stack.currentWidget()
@@ -263,15 +295,29 @@ def _install_excepthook():
             pass
         sys.__excepthook__(kind, value, tb)
         try:
-            QMessageBox.critical(None, "COOL 68", f"Something went wrong:\n{value}\n\nDetails were saved to:\n{LOG}")
+            QMessageBox.critical(None, "COOL 68", tr("Something went wrong:\n{error}\n\nDetails were saved to:\n{log}")
+                                 .format(error=value, log=LOG))
         except Exception:
             pass
     sys.excepthook = hook
 
 
+def _install_qt_translator(app):
+    """Let Qt translate its own strings (standard dialog buttons, text-field menus) into the active language."""
+    language = i18n.get_language()
+    if language == i18n.DEFAULT_LANGUAGE:
+        return
+    from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+    translator = QTranslator(app)
+    if translator.load(QLocale(language), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(translator)
+
+
 def run():
     _install_excepthook()
+    i18n.set_language(i18n.detect_language(sys.argv))
     app = QApplication(sys.argv)
+    _install_qt_translator(app)
     app.setStyle("Fusion")
     theme.load_fonts()
     app.setFont(theme.ui_font(9))

@@ -8,7 +8,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QCompleter, QHBoxLa
 import cool68
 from cool68 import KEY_NAMES, KEY_POS, MACRO_KEYS
 
-from . import __version__, keys, theme
+from . import __version__, i18n, keys, theme
+from .i18n import tr
 from .pages_a import Page, guarded, row, setting_row
 from .store import key_name, text_to_events
 from .widgets import (Card, HeatLegend, KeyboardView, LabeledSlider, Segmented, Toggle, TravelGauge, button, heat_color,
@@ -187,7 +188,10 @@ class PerformancePage(Page):
         self.rt.update(r)
         self.safe.update(s)
         self.refresh_heat()
-        self.ctx.toast(f"Applied to {len(positions)} key{'s' if len(positions) != 1 else ''}")
+        if len(positions) == 1:
+            self.ctx.toast(tr("Applied to 1 key"))
+        else:
+            self.ctx.toast(tr("Applied to {n} keys").format(n=len(positions)))
 
     def apply_selected(self):
         if not self.view.selected:
@@ -196,7 +200,7 @@ class PerformancePage(Page):
         self.write(sorted(self.view.selected), False)
 
     def apply_all(self):
-        if QMessageBox.question(self, "Apply to all keys", "Use these values on every key?") == QMessageBox.Yes:
+        if QMessageBox.question(self, tr("Apply to all keys"), tr("Use these values on every key?")) == QMessageBox.Yes:
             self.write(list(KEY_POS), True)
 
     def preset(self, v):
@@ -219,7 +223,7 @@ class PerformancePage(Page):
         if on:
             self.live_keys = self._live_positions()
             if len(self.view.selected) > cool68.LIVE_MAX_KEYS:
-                self.ctx.toast(f"Following the first {cool68.LIVE_MAX_KEYS} selected keys", "info")
+                self.ctx.toast(tr("Following the first {n} selected keys").format(n=cool68.LIVE_MAX_KEYS), "info")
             kb.live_start(self.live_keys)
             self.live_timer.start()
         else:
@@ -292,7 +296,7 @@ class KeyChooser(QComboBox):
             if cat in skip:
                 continue
             for name, value in items:
-                self.addItem(f"{name}   ·  {cat}", value)
+                self.addItem(f"{tr(name)}   ·  {tr(cat)}", value)
         c = QCompleter(self.model(), self)
         c.setCaseSensitivity(Qt.CaseInsensitive)
         c.setFilterMode(Qt.MatchContains)
@@ -328,13 +332,13 @@ class MacrosPage(Page):
         left.lay.addWidget(label("Uploading replaces every macro stored on the keyboard.", "muted", True))
         right = Card("Steps")
         self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["Action", "Key", "Wait after (ms)"])
+        self.table.setHorizontalHeaderLabels([tr("Action"), tr("Key"), tr("Wait after (ms)")])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.verticalHeader().hide()
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         right.lay.addWidget(self.table, 1)
-        self.recorder = QLabel("Click “Record”, then type in this box")
+        self.recorder = QLabel(tr("Click “Record”, then type in this box"))
         self.recorder.setAlignment(Qt.AlignCenter)
         self.recorder.setFixedHeight(54)
         self.recorder.setFocusPolicy(Qt.StrongFocus)
@@ -359,7 +363,7 @@ class MacrosPage(Page):
         right.lay.addLayout(rb)
         tb = QHBoxLayout()
         self.text = QLineEdit()
-        self.text.setPlaceholderText("…or type text to turn into steps")
+        self.text.setPlaceholderText(tr("…or type text to turn into steps"))
         tb.addWidget(self.text, 1)
         tb.addWidget(button("Add text", slot=self.add_text))
         tb.addWidget(button("Remove step", slot=self.remove_step))
@@ -393,12 +397,13 @@ class MacrosPage(Page):
         ev = self.events() or []
         self.table.setRowCount(len(ev))
         for r, e in enumerate(ev):
-            for c, text in enumerate(("▼ press" if e["down"] else "▲ release", e["key"], str(e["delay"]))):
+            for c, text in enumerate((tr("▼ press") if e["down"] else tr("▲ release"), e["key"], str(e["delay"]))):
                 self.table.setItem(r, c, QTableWidgetItem(text))
         self.table.scrollToBottom()
 
     def new(self):
-        name, ok = QInputDialog.getText(self, "New macro", "Name:", text=f"Macro {len(self.store.macros) + 1}")
+        name, ok = QInputDialog.getText(self, tr("New macro"), tr("Name:"),
+                                        text=tr("Macro {n}").format(n=len(self.store.macros) + 1))
         if ok and name.strip():
             self.store.add(name.strip()[:cool68.MACRO_NAME_MAX])
             self.current = len(self.store.macros) - 1
@@ -408,7 +413,7 @@ class MacrosPage(Page):
     def rename(self):
         if self.events() is None:
             return
-        name, ok = QInputDialog.getText(self, "Rename", "Name:", text=self.store.macros[self.current]["name"])
+        name, ok = QInputDialog.getText(self, tr("Rename"), tr("Name:"), text=self.store.macros[self.current]["name"])
         if ok and name.strip():
             self.store.macros[self.current]["name"] = name.strip()[:cool68.MACRO_NAME_MAX]
             self.store.save()
@@ -416,7 +421,7 @@ class MacrosPage(Page):
             self.ctx.refresh_macro_lists()
 
     def delete(self):
-        if self.events() is not None and QMessageBox.question(self, "Delete macro", "Delete this macro?") == QMessageBox.Yes:
+        if self.events() is not None and QMessageBox.question(self, tr("Delete macro"), tr("Delete this macro?")) == QMessageBox.Yes:
             self.store.remove(self.current)
             self.current = min(self.current, len(self.store.macros) - 1)
             self.load()
@@ -459,15 +464,15 @@ class MacrosPage(Page):
             self.ctx.toast("Create a macro first", "info")
             return
         self.recording = not self.recording
-        self.rec_btn.setText("■ Stop" if self.recording else "● Record")
+        self.rec_btn.setText(tr("■ Stop") if self.recording else tr("● Record"))
         if self.recording:
-            self.recorder.setText("Recording… press keys in here")
+            self.recorder.setText(tr("Recording… press keys in here"))
             self.recorder.setStyleSheet(f"background:{theme.CARD_HI}; border:2px solid {theme.BAD}; border-radius:12px; color:white;")
             self.recorder.setFocus()
             self.clock.start()
             self.pressed = set()
         else:
-            self.recorder.setText("Click “Record”, then type in this box")
+            self.recorder.setText(tr("Click “Record”, then type in this box"))
             self.recorder.setStyleSheet(f"background:{theme.CARD_HI}; border:1px dashed {theme.BORDER}; border-radius:12px; color:{theme.MUTED};")
 
     def record_key(self, e, down):
@@ -489,10 +494,12 @@ class MacrosPage(Page):
         if not self.store.macros:
             self.ctx.toast("No macros to upload", "info")
             return
-        if QMessageBox.question(self, "Upload macros", "This replaces all macros on the keyboard. Continue?") != QMessageBox.Yes:
+        if QMessageBox.question(self, tr("Upload macros"), tr("This replaces all macros on the keyboard. Continue?")) != QMessageBox.Yes:
             return
         self.ctx.kb.upload_macros(self.store.for_device())
-        self.ctx.toast(f"Uploaded {len(self.store.macros)} macro(s). Assign them on the Keymap page.")
+        n = len(self.store.macros)
+        self.ctx.toast(tr("Uploaded 1 macro. Assign it on the Keymap page.") if n == 1 else
+                       tr("Uploaded {n} macros. Assign them on the Keymap page.").format(n=n))
 
 
 ADV_ABBR = {"toggle": "TGL", "mod_tap": "MT", "socd": "SOCD", "multi": "MPT", "dks": "DKS", "end": "END"}
@@ -550,13 +557,13 @@ class AdvancedPage(Page):
              label("While held"), self.m_hold, label("On tap"), self.m_tap, self.m_delay)
         self.s_mode = QComboBox()
         for v, name in cool68.SOCD_MODES.items():
-            self.s_mode.addItem(name, v)
+            self.s_mode.addItem(tr(name), v)
         page(label("Pick two keys on the keyboard (Ctrl+click the second). When both are pressed, this decides who wins.", "muted", True),
              label("When both keys are down"), self.s_mode)
         self.p_keys, self.p_dist = [KeyChooser() for _ in range(3)], []
         rows = [label("One key, up to three actions at different press depths.", "muted", True)]
         for i, kc in enumerate(self.p_keys):
-            s = LabeledSlider(f"Action {i + 1} depth", 0.1, 4.0, 0.005, 2, " mm", 0.5 + i * 0.5)
+            s = LabeledSlider(tr("Action {n} depth").format(n=i + 1), 0.1, 4.0, 0.005, 2, " mm", 0.5 + i * 0.5)
             self.p_dist.append(s)
             rows += [kc, s]
         page(*rows)
@@ -568,7 +575,7 @@ class AdvancedPage(Page):
     def read(self):
         kb = self.ctx.kb
         self.existing = {p: kb.get_advanced_key(self.layer, p) for p in kb.list_advanced_keys(self.layer)}
-        self.view.sub = {p: ADV_ABBR.get(a["type"], a["type"]) for p, a in self.existing.items()}
+        self.view.sub = {p: tr(ADV_ABBR.get(a["type"], a["type"])) for p, a in self.existing.items()}
         self.view.fills = {p: QColor(theme.ACCENT) for p in self.existing}
         self.view.update()
 
@@ -583,7 +590,11 @@ class AdvancedPage(Page):
             self.view.selected = {pos}
         self.view.update()
         cur = self.existing.get(pos)
-        self.note.setText(f"{KEY_NAMES.get(pos)}: " + (f"currently {ADV_ABBR.get(cur['type'], cur['type'])}" if cur else "no behaviour set"))
+        if cur:
+            self.note.setText(tr("{key}: currently {behaviour}").format(
+                key=KEY_NAMES.get(pos), behaviour=tr(ADV_ABBR.get(cur["type"], cur["type"]))))
+        else:
+            self.note.setText(tr("{key}: no behaviour set").format(key=KEY_NAMES.get(pos)))
         if cur and cur["type"] in ("toggle", "mod_tap"):
             self.kind.set_value(cur["type"])
             self.stack.setCurrentIndex(0 if cur["type"] == "toggle" else 1)
@@ -632,6 +643,12 @@ class AdvancedPage(Page):
 class SettingsPage(Page):
     def __init__(self, ctx):
         super().__init__(ctx, "Settings", "Polling rate, power, behaviour and profiles")
+        lang = Card("Language", "Takes effect immediately and is remembered next time")
+        self.language = Segmented([(i18n.LANGUAGE_NAMES.get(c, c), c) for c in i18n.available_languages()])
+        self.language.set_value(i18n.get_language())
+        self.language.changed.connect(self.set_language)
+        lang.lay.addWidget(self.language)
+        self.body.addWidget(lang)
         cols = QHBoxLayout()
         cols.setSpacing(16)
         a = Card("Performance & power")
@@ -641,9 +658,9 @@ class SettingsPage(Page):
         a.lay.addWidget(self.polling)
         a.lay.addWidget(label("Higher rates feel snappier but use more CPU. The keyboard is a Hall-effect board that supports up to 8000 Hz.", "muted", True))
         self.sleep = QComboBox()
-        self.sleep.addItem("Choose…", None)
+        self.sleep.addItem(tr("Choose…"), None)
         for name, v in cool68.SLEEP_LEVELS.items():
-            self.sleep.addItem(name, v)
+            self.sleep.addItem(tr(name), v)
         self.sleep.activated.connect(self.set_sleep)
         a.lay.addLayout(setting_row("Sleep after", "The keyboard can't report this, so it shows blank until you set it", self.sleep))
         self.toggles = {}
@@ -666,9 +683,9 @@ class SettingsPage(Page):
         c = Card("Profiles", "Three separate sets of settings. Names are stored on the keyboard.")
         self.names = [QLineEdit() for _ in range(3)]
         for i, e in enumerate(self.names):
-            e.setPlaceholderText(f"Profile {i + 1}")
+            e.setPlaceholderText(tr("Profile {n}").format(n=i + 1))
             e.setMaxLength(cool68.PROFILE_NAME_MAX)
-            c.lay.addLayout(row(label(f"Profile {i + 1}"), e, stretch=[0, 1]))
+            c.lay.addLayout(row(label(tr("Profile {n}").format(n=i + 1)), e, stretch=[0, 1]))
         c.lay.addLayout(row(button("Save names", accent=True, slot=self.save_names), None))
         d = Card("Sensors")
         self.cal = label("Read the recorded min/max sensor values for every key.", "muted", True)
@@ -682,12 +699,16 @@ class SettingsPage(Page):
         bottom.addWidget(d, 1)
         self.body.addLayout(bottom)
         about = Card("About")
-        about.lay.addWidget(label(f"COOL 68 Open Driver App  ·  version {__version__}"))
+        about.lay.addWidget(label(tr("COOL 68 Open Driver App  ·  version {version}").format(version=__version__)))
         about.lay.addWidget(label("An unofficial, open-source tool for the Dareu COOL 68. It is not made by or affiliated "
                                   "with Dareu. It only sends configuration commands and never flashes firmware. "
                                   "Use it at your own risk.", "muted", True))
         self.body.addWidget(about)
         self.body.addStretch()
+
+    def set_language(self, code):
+        if code != i18n.get_language():
+            self.ctx.set_language(code)
 
     @guarded
     def load(self):
@@ -701,19 +722,19 @@ class SettingsPage(Page):
     @guarded
     def set_polling(self, hz):
         self.ctx.kb.set_polling(hz)
-        self.ctx.toast(f"Polling rate set to {hz} Hz")
+        self.ctx.toast(tr("Polling rate set to {hz} Hz").format(hz=hz))
         self.ctx.reconnect_soon()
 
     @guarded
     def set_sleep(self, i):
         if self.sleep.itemData(i) is not None:
             self.ctx.kb.set_sleep(self.sleep.itemData(i))
-            self.ctx.toast(f"Sleep after {self.sleep.itemText(i)}")
+            self.ctx.toast(tr("Sleep after {time}").format(time=self.sleep.itemText(i)))
 
     @guarded
     def flag(self, setter, name, on):
         setter(self.ctx.kb, on)
-        self.ctx.toast(f"{name} {'on' if on else 'off'}")
+        self.ctx.toast(tr("{name} {state}").format(name=tr(name), state=tr("on") if on else tr("off")))
 
     @guarded
     def save_names(self):
@@ -728,5 +749,6 @@ class SettingsPage(Page):
         lo = min(v[0] for v in r.values())
         hi = max(v[1] for v in r.values())
         bad = [KEY_NAMES[p] for p, (a, b) in r.items() if b - a < 4000]
-        self.cal.setText(f"{len(r)} keys. Sensor range {lo}–{hi}. "
-                         + (f"Small range on: {', '.join(bad)}." if bad else "All keys look healthy."))
+        self.cal.setText(tr("{n} keys. Sensor range {lo}–{hi}. ").format(n=len(r), lo=lo, hi=hi)
+                         + (tr("Small range on: {keys}.").format(keys=", ".join(bad)) if bad
+                            else tr("All keys look healthy.")))
